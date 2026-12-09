@@ -11,6 +11,9 @@ namespace MeasVRe
         public Area(List<GameObject> markers, VisualizationPresets visualizationPresets)
                    : base("Area", markers, visualizationPresets) { }
 
+        /// <inheritdoc />
+        public override string valueUnit => lengthUnit + "2";
+
         /// <summary>
         /// Calculate the sufrace area by creating a convex hull using the list of markers and
         /// adding the areas of the triangles of this hull.

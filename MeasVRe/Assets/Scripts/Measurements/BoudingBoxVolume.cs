@@ -9,6 +9,9 @@ namespace MeasVRe
         public BoundingBoxVolume(List<GameObject> markers, VisualizationPresets presets)
                 : base("Volume", markers, presets) { }
 
+        /// <inheritdoc />
+        public override string valueUnit => lengthUnit + "3";
+
         /// <summary>
         /// Calculate the volume using a set of markers by creating a minimum bounding box
         /// around the markers. This bounding box is not axis-aligned.

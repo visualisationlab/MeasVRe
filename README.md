@@ -147,22 +147,31 @@ Note that scaling is uniform, so scaling an object that already has a non-unifor
 proportions, and measurements assume the markers of one measurement are placed on the same object.
 
 ## Exported data
-"Download" saves the measurements as a CSV or JSON file. The snapshots are saved next to it as PNG files
+"Download" saves the measurements as CSV or JSON. The snapshots are saved next to it as PNG files
 with the name of the data file plus `-snapshot-N.png`. Snapshots are not uploaded to the logging server, because
-that only accepts snapshots of a measurement. For each
-measurement the data contains the type, the value, the unit and the position of each of its
-markers:
+that only accepts snapshots of a measurement. The data consists of tables:
 
-    * CSV: the columns `type,value,unit`, then `marker1_x,marker1_y,marker1_z` and so on for the
-      marker with the most markers (measurements with fewer markers leave these empty).
-    * JSON: `value`, `unit`, `markers` (positions in the Unity scene, as in earlier versions) and
-      `coordinates` (positions of the markers in the unit of the measurement).
+* A table with all markers in the scene as 3D coordinates. The index of a marker is its row number,
+  starting at 0.
+* For each type of measurement (Distance, Angle, Trace, Area, Volume) a table named after the type, with
+  all measurements of that type. Each has its `value`, its `unit` and the markers it was taken with, as indices
+  into the markers table. Types that were not measured have no table.
 
-The marker coordinates are in the unit of the measurement (the calibrated unit, metres by default).
-If a marker is placed on an object that can be scaled, its coordinates are relative to the origin of that object
-and at its original size, so they do not depend on how much the object was scaled, moved or
-rotated, and agree with the measured value. Other markers use the position in the scene. Numbers are
-always written with a point as the decimal separator.
+Formats:
+
+* CSV: one file per table, named `<date-time>-markers.csv` and `<date-time>-<Type>.csv`. The markers table has
+  the columns `index,x,y,z,unit`. The type tables have `value,unit,marker1,marker2,...`, with as many marker
+  columns as the measurement with the most markers (a trace can have any number); shorter rows leave them empty.
+* JSON: one file `<date-time>.json` with `"markers"` (`unit` and `coordinates`, where the position in the list is the
+  index) and one list per type, for example `"Distance":[{"value":1.2,"unit":"m","markers":[0,1]}]`.
+
+Lengths are in the calibrated unit (metres by default), angles in degrees, areas and volumes in the unit
+squared and cubed. If a marker is placed on an object that can be scaled, its coordinates are relative to the
+origin of that object and at its original size, so they do not depend on how much the object was scaled, moved or
+rotated, and agree with the measured value. They are in the coordinate system of the imported file: Unity is
+left-handed and the importer negates x, so the export negates it back. Other markers use the position in
+the scene (Unity coordinates). Numbers are
+always written with a point as the decimal separator. Uploads to the logging server are unchanged.
 
 ## Remarks
 Markers can be snapped to the surface, a vertex, or the edge of a mesh using raycasts.

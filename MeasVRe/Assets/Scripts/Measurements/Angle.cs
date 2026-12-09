@@ -8,6 +8,9 @@ namespace MeasVRe
         public Angle(List<GameObject> markers, VisualizationPresets presets)
                 : base("Angle", markers, presets) { }
 
+        /// <inheritdoc />
+        public override string valueUnit => "degrees";
+
         /// <summary>
         /// Measure the angle between the markers vectors m1-m2 and m3-m2 where m1, m2, and m3
         /// are the first three marker in the markers list.

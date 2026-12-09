@@ -510,7 +510,7 @@ namespace MeasVRe
         {
             if (measurementsInv.measurements.Count > 0)
             {
-                string path = measurementsInv.Download();
+                string path = measurementsInv.Download(markersInv.markers);
                 EnqueueMessage("Data saved to " + path);
             }
             else

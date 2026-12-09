@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Globalization;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
 using UnityEngine;
@@ -223,73 +224,180 @@ namespace MeasVRe.Inventory
         }
 
         /// <summary>
-        /// Save the snapshots as PNG files and the measurements as a JSON
-        /// or CSV file on the device.
+        /// Save the snapshots as PNG files and the measurements as CSV or JSON on the device.
+        /// The data consists of a table with all markers (3D coordinates) and, for each type of
+        /// measurement, a table with the measurements of that type that refer to the markers by
+        /// their index (starting at 0) in the markers table.
         /// </summary>
-        /// <returns> Path to the file. </returns>
-        public string Download()
+        /// <param name="allMarkers"> All markers in the scene. </param>
+        /// <returns> Path to the file, or the pattern of the files for CSV. </returns>
+        public string Download(IEnumerable<GameObject> allMarkers)
         {
             string folder = Path.Combine(Application.persistentDataPath, dataPath);
             Directory.CreateDirectory(folder);
-            string filePath;
-
             string stamp = DateTime.Now.ToString("yyyy-dd-M-HHmmss");
+
+            // The markers table: the markers in the scene, then any marker of a measurement that is not in it.
+            List<GameObject> markerTable = new List<GameObject>();
+            Dictionary<GameObject, int> markerIndex = new Dictionary<GameObject, int>();
+            List<GameObject> candidates = new List<GameObject>(allMarkers);
+            foreach (IMeasurable m in measurements)
+                candidates.AddRange(m.markers);
+
+            foreach (GameObject marker in candidates)
+            {
+                if (marker != null && !markerIndex.ContainsKey(marker))
+                {
+                    markerIndex.Add(marker, markerTable.Count);
+                    markerTable.Add(marker);
+                }
+            }
+
+            // The measurements grouped by type, in order of first appearance.
+            List<string> typeNames = new List<string>();
+            Dictionary<string, List<IMeasurable>> byType = new Dictionary<string, List<IMeasurable>>();
+            foreach (IMeasurable m in measurements)
+            {
+                if (!byType.ContainsKey(m.typeName))
+                {
+                    typeNames.Add(m.typeName);
+                    byType.Add(m.typeName, new List<IMeasurable>());
+                }
+
+                byType[m.typeName].Add(m);
+            }
+
+            string unit = presets.currentUnit.ToString();
+            string filePath;
 
             if (dataFormat == DataFormat.CSV)
             {
-                filePath = folder + stamp + ".csv";
-                WriteToCSV(folder, filePath);
+                WriteMarkersCSV(folder + stamp + "-markers.csv", markerTable, unit);
+                foreach (string typeName in typeNames)
+                    WriteTypeCSV(folder + stamp + "-" + FileSafe(typeName) + ".csv", byType[typeName], markerIndex);
+
+                filePath = folder + stamp + "-*.csv";
             }
             else
             {
                 filePath = folder + stamp + ".json";
-                WriteToJSON(folder, filePath);
+                WriteJSON(filePath, markerTable, typeNames, byType, markerIndex, unit);
             }
 
             SaveSnapshots(folder + stamp);
             return filePath;
         }
 
-        void WriteToJSON(string folder, string filePath)
+        // The coordinates of a marker in the unit of the measurements. For markers on an imported
+        // object these are relative to the origin of the object and at its original scale, in the
+        // coordinate system of the file: the importer negates x to get Unity's left-handed system,
+        // so x is negated back here.
+        Vector3 Coordinates(GameObject marker)
+        {
+            Vector3 c = MarkerAttachment.GetModelPosition(marker) * presets.scaleFactor;
+
+            if (marker.TryGetComponent(out MarkerAttachment attachment) && attachment.target != null)
+                c.x = -c.x;
+
+            return c;
+        }
+
+        // Numbers are always written with a point as the decimal separator.
+        static string Num(float number)
+        {
+            return number.ToString(CultureInfo.InvariantCulture);
+        }
+
+        static string FileSafe(string name)
+        {
+            foreach (char c in Path.GetInvalidFileNameChars())
+                name = name.Replace(c, '_');
+
+            return name;
+        }
+
+        void WriteMarkersCSV(string filePath, List<GameObject> markerTable, string unit)
         {
             using (StreamWriter sw = File.CreateText(filePath))
             {
-                sw.WriteLine("\"measurements\":[");
+                sw.WriteLine("index,x,y,z,unit");
 
-                for (int i = 0; i < measurements.Count; i++)
+                for (int i = 0; i < markerTable.Count; i++)
                 {
-                    sw.Write(measurements[i].ToJSON());
-
-                    if (i != measurements.Count - 1)
-                        sw.WriteLine(",");
+                    Vector3 c = Coordinates(markerTable[i]);
+                    sw.WriteLine(i + "," + Num(c.x) + "," + Num(c.y) + "," + Num(c.z) + "," + unit);
                 }
-
-                sw.WriteLine("]");
             }
         }
 
-        void WriteToCSV(string folder, string filePath)
+        // One table for a type of measurement. The number of marker columns is that of the
+        // measurement with the most markers (a trace can have any number).
+        void WriteTypeCSV(string filePath, List<IMeasurable> ofType, Dictionary<GameObject, int> markerIndex)
         {
+            int columns = 0;
+            foreach (IMeasurable m in ofType)
+                columns = Math.Max(columns, m.markers.Count);
+
             using (StreamWriter sw = File.CreateText(filePath))
             {
-                // Each measurement gets columns for the coordinates of its markers. The number of
-                // columns is that of the measurement with the most markers.
-                int maxMarkers = 0;
-                foreach (IMeasurable m in measurements)
-                    maxMarkers = Math.Max(maxMarkers, m.markers.Count);
-
-                string header = "type,value,unit";
-                for (int i = 1; i <= maxMarkers; i++)
-                    header += ",marker" + i + "_x,marker" + i + "_y,marker" + i + "_z";
+                string header = "value,unit";
+                for (int i = 1; i <= columns; i++)
+                    header += ",marker" + i;
 
                 sw.WriteLine(header);
 
-                foreach (IMeasurable m in measurements)
+                foreach (IMeasurable m in ofType)
                 {
-                    sw.Write(m.ToCSV() + m.MarkersToCSV(maxMarkers));
+                    string row = m.valueText + "," + m.valueUnit;
+                    for (int i = 0; i < columns; i++)
+                        row += "," + (i < m.markers.Count ? markerIndex[m.markers[i]].ToString() : "");
 
-                    sw.Write("\n");
+                    sw.WriteLine(row);
                 }
+            }
+        }
+
+        void WriteJSON(string filePath, List<GameObject> markerTable, List<string> typeNames,
+                       Dictionary<string, List<IMeasurable>> byType, Dictionary<GameObject, int> markerIndex,
+                       string unit)
+        {
+            using (StreamWriter sw = File.CreateText(filePath))
+            {
+                sw.WriteLine("{");
+                sw.WriteLine("\"markers\":{\"unit\":\"" + unit + "\",\"coordinates\":[");
+
+                for (int i = 0; i < markerTable.Count; i++)
+                {
+                    Vector3 c = Coordinates(markerTable[i]);
+                    sw.WriteLine("[" + Num(c.x) + "," + Num(c.y) + "," + Num(c.z) + "]" +
+                                 (i < markerTable.Count - 1 ? "," : ""));
+                }
+
+                sw.Write("]}");
+
+                foreach (string typeName in typeNames)
+                {
+                    sw.WriteLine(",");
+                    sw.WriteLine("\"" + typeName + "\":[");
+
+                    List<IMeasurable> ofType = byType[typeName];
+                    for (int i = 0; i < ofType.Count; i++)
+                    {
+                        IMeasurable m = ofType[i];
+                        List<string> indices = new List<string>();
+                        foreach (GameObject marker in m.markers)
+                            indices.Add(markerIndex[marker].ToString());
+
+                        sw.WriteLine("{\"value\":" + m.valueText + ",\"unit\":\"" + m.valueUnit +
+                                     "\",\"markers\":[" + string.Join(",", indices) + "]}" +
+                                     (i < ofType.Count - 1 ? "," : ""));
+                    }
+
+                    sw.Write("]");
+                }
+
+                sw.WriteLine();
+                sw.WriteLine("}");
             }
         }
 

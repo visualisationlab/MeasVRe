@@ -38,20 +38,17 @@ namespace MeasVRe
         /// <summary> Remove all visualization objects of the measurement. </summary>
         void RemoveVisualization();
 
-        /// <summary>
-        /// Get the marker coordinates as comma-separated values: a leading comma and x, y, z
-        /// for each marker, padded with empty values up to the given number of markers.
-        /// </summary>
-        /// <param name="columns"> The number of markers to write columns for. </param>
-        /// <returns>A string with the coordinates, for example ",1,2,3,4,5,6".</returns>
-        string MarkersToCSV(int columns);
+        /// <summary> Name of the measurement type, for example "Distance". </summary>
+        string typeName { get; }
+
+        /// <summary> The measured value as text, with a point as the decimal separator. </summary>
+        string valueText { get; }
+
+        /// <summary> Unit of the measured value, for example "m", "m2" or "degrees". </summary>
+        string valueUnit { get; }
 
         /// <summary> Get a JSON representation of the measurement. </summary>
         /// <returns>A string with the JSON data.</returns>
         string ToJSON();
-
-        /// <summary> Get a CSV representation of the measurement. </summary>
-        /// <returns>A string with the type, value and unit of the measurement as comma-separated values.</returns>
-        string ToCSV();
     }
 }

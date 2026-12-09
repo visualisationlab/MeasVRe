@@ -116,12 +116,6 @@ namespace MeasVRe
             return coordinates;
         }
 
-        // Numbers are always written with a point as the decimal separator.
-        static string Format(float number)
-        {
-            return number.ToString(CultureInfo.InvariantCulture);
-        }
-
         /// <inheritdoc />
         public virtual string ToJSON()
         {
@@ -145,25 +139,12 @@ namespace MeasVRe
         }
 
         /// <inheritdoc />
-        public virtual string ToCSV()
-        {
-            return type + "," + Convert.ToString(value, CultureInfo.InvariantCulture) + "," + lengthUnit;
-        }
+        public string typeName => type;
 
         /// <inheritdoc />
-        public string MarkersToCSV(int columns)
-        {
-            string csv = "";
-            List<Vector3> coordinates = GetMarkerCoordinates();
+        public string valueText => Convert.ToString(value, CultureInfo.InvariantCulture);
 
-            for (int i = 0; i < columns; i++)
-            {
-                csv += i < coordinates.Count
-                       ? "," + Format(coordinates[i].x) + "," + Format(coordinates[i].y) + "," + Format(coordinates[i].z)
-                       : ",,,";
-            }
-
-            return csv;
-        }
+        /// <inheritdoc />
+        public virtual string valueUnit => lengthUnit;
     }
 }
