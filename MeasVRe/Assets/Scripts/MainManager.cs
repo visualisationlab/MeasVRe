@@ -19,10 +19,6 @@ namespace MeasVRe
 
         [Header("Markers")]
         [SerializeField]
-        [Tooltip("The input action for placing a marker in the scene")]
-        InputAction placeAction;
-
-        [SerializeField]
         [Tooltip("Handles placing markers in the scene")]
         MarkerPlacer markerPlacer;
 
@@ -65,6 +61,11 @@ namespace MeasVRe
         [Tooltip("Amount of time for fading the message.")]
         float fadeTime;
 
+        [SerializeField]
+        [Tooltip("Skip calibration at the start and use metres (1 Unity unit = 1 metre). The user can " +
+                 "still calibrate later with the Calibrate button in the menu.")]
+        bool skipCalibrationAtStart = true;
+
         bool selectNewMarkers = true;
 
         bool unselectAfterMeasurement = true;
@@ -75,14 +76,47 @@ namespace MeasVRe
 
         List<GameObject> calibMarkers = new List<GameObject>();
 
+        // Actions that can be undone, most recent last. Each returns false if there is nothing to undo anymore.
+        readonly List<Func<bool>> undoStack = new List<Func<bool>>();
+        const int maxUndo = 100;
+
+        /// <summary> The status message that is being shown, or an empty string. </summary>
+        public static string currentMessage { get; private set; } = "";
+
         // Variables for displaying status messages in the menu panel.
         static volatile Queue<string> messageQueue = new Queue<string>();
         readonly static object queueLock = new object();
         bool displayingMessage = false;
 
+        void Start()
+        {
+            // Shows the progress of importing a model below the status messages.
+            if (messageField != null)
+                MeasVRe.Import.ImportProgressBar.Create(messageField);
+
+            if (skipCalibrationAtStart)
+                StopCalibration(true);
+        }
+
         // Update is called once per frame
+        bool importBusy;
+
         void Update()
         {
+            // While a model is being imported the message field shows what the importer is doing. It does not fade.
+            bool busy = MeasVRe.Import.ModelImporter.progress >= 0f;
+            if (busy)
+            {
+                messageField.text = MeasVRe.Import.ModelImporter.progressDetail;
+                messageField.alpha = 1;
+            }
+            else if (importBusy)
+            {
+                messageField.text = currentMessage;
+            }
+
+            importBusy = busy;
+
             if (!displayingMessage)
             {
                 lock (queueLock)
@@ -95,39 +129,38 @@ namespace MeasVRe
             }
         }
 
-        private void OnEnable()
-        {
-            placeAction.Enable();
-        }
-
-        private void OnDisable()
-        {
-            placeAction.Disable();
-        }
-
-        private void Awake()
-        {
-            placeAction.performed += ctx => AddMarker();
-        }
-
         // Display a message for a given amount of time and fade out the text
         // when the timer runs out.
         private IEnumerator DisplayMessageCoroutine(string message)
         {
             displayingMessage = true;
+            currentMessage = message;
             messageField.text = message;
             messageField.alpha = 1;
-            yield return new WaitForSeconds(displayTime);
+
+            // The message stays while a model is being imported, because then the field shows the import progress.
+            float shown = 0;
+            while (shown < displayTime)
+            {
+                yield return null;
+                if (!importBusy)
+                    shown += Time.deltaTime;
+            }
 
             float waitTime = 0;
             while (waitTime < 1)
             {
-                messageField.alpha = Mathf.Lerp(1, 0, waitTime);
+                if (!importBusy)
+                {
+                    messageField.alpha = Mathf.Lerp(1, 0, waitTime);
+                    waitTime += Time.deltaTime / fadeTime;
+                }
+
                 yield return null;
-                waitTime += Time.deltaTime / fadeTime;
             }
 
             displayingMessage = false;
+            currentMessage = "";
         }
 
         /// <summary> Enqueue a status message to display in the menu panel.  </summary>
@@ -141,6 +174,16 @@ namespace MeasVRe
                     messageQueue.Enqueue(message);
                 }
             }
+        }
+
+        /// <summary>
+        /// Update the measurements that were taken on a scalable object after it was scaled.
+        /// </summary>
+        /// <param name="scalable"> The object that was scaled. </param>
+        /// <param name="log"> Whether to register the update with the logging server. </param>
+        public void UpdateMeasurementsOfScalable(ScalableObject scalable, bool log)
+        {
+            measurementsInv.UpdateMeasurementsOfScalable(scalable, log);
         }
 
         /// <summary>
@@ -175,6 +218,14 @@ namespace MeasVRe
 
                     measurement.Measure();
                     measurementsInv.Add(measurement);
+                    PushUndo(() =>
+                    {
+                        if (!measurementsInv.measurements.Contains(measurement))
+                            return false;
+
+                        DeleteMeasurement(measurement.GetLabel());
+                        return true;
+                    });
 
                     if (unselectAfterMeasurement)
                         markersInv.UnselectAll();
@@ -210,8 +261,11 @@ namespace MeasVRe
             }
             else if (calibLine != null && float.TryParse(calibrationInput.text, out float input))
             {
-                float factor = input / Vector3.Distance(calibMarkers[0].transform.position,
-                                                        calibMarkers[1].transform.position);
+                // The line may have been drawn on a scaled object, so convert the distance to the
+                // original size of the object.
+                float factor = input * MarkerAttachment.GetModelScale(calibMarkers) /
+                               Vector3.Distance(calibMarkers[0].transform.position,
+                                                calibMarkers[1].transform.position);
                 visualizationPresets.scaleFactor = factor;
                 // The current unit is set via OnValueChanged() in the dropdown.
             }
@@ -235,6 +289,24 @@ namespace MeasVRe
 
             calibrating = false;
             calibrationPanel.SetActive(false);
+        }
+
+        /// <summary>
+        /// Start calibrating the scale and unit of the measurements. The user draws a line of a
+        /// known length with two markers and enters its length in the calibration panel.
+        /// Measuring is disabled until the calibration is finished.
+        /// </summary>
+        public void StartCalibration()
+        {
+            if (calibrating)
+                return;
+
+            calibrating = true;
+
+            foreach (Button b in measurementsPanel.GetComponentsInChildren<Button>())
+                b.interactable = false;
+
+            calibrationPanel.SetActive(true);
         }
 
         /// <summary>
@@ -288,12 +360,10 @@ namespace MeasVRe
             if (measurementsInv.selectedLabel == label)
             {
                 measurementsInv.Unselect();
-                snapshotManager.ClosePanel();
             }
             else
             {
                 measurementsInv.Select(label);
-                snapshotManager.OpenPanel();
             }
         }
 
@@ -333,6 +403,15 @@ namespace MeasVRe
 
                 if (selectNewMarkers)
                     markersInv.Select(newMarker);
+
+                PushUndo(() =>
+                {
+                    if (newMarker == null)
+                        return false;
+
+                    DeleteMarker(newMarker);
+                    return true;
+                });
             }
         }
 
@@ -353,13 +432,74 @@ namespace MeasVRe
             }
         }
 
+        void PushUndo(Func<bool> undo)
+        {
+            undoStack.Add(undo);
+
+            if (undoStack.Count > maxUndo)
+                undoStack.RemoveAt(0);
+        }
+
+        /// <summary>
+        /// Undo the last thing the user added: a marker or a measurement. Things that were already
+        /// deleted are skipped.
+        /// </summary>
+        public void Undo()
+        {
+            while (undoStack.Count > 0)
+            {
+                Func<bool> undo = undoStack[undoStack.Count - 1];
+                undoStack.RemoveAt(undoStack.Count - 1);
+
+                if (undo())
+                {
+                    EnqueueMessage("Undone");
+                    return;
+                }
+            }
+
+            EnqueueMessage("Nothing to undo");
+        }
+
+        /// <summary> Take a snapshot of what the user sees, after a countdown. </summary>
+        public void TakeSnapshot()
+        {
+            snapshotManager.AddSnapshot();
+        }
+
+        /// <summary>
+        /// Remove an object from the scene, together with the markers that were placed on it and
+        /// the measurements that use these markers.
+        /// </summary>
+        /// <param name="scalable"> The object to remove. </param>
+        public void RemoveObject(ScalableObject scalable)
+        {
+            if (scalable == null)
+                return;
+
+            foreach (GameObject marker in new List<GameObject>(markersInv.markers))
+            {
+                if (MarkerAttachment.GetTarget(new[] { marker }) == scalable)
+                    DeleteMarker(marker);
+            }
+
+            // Calibration markers are not in the inventory.
+            foreach (GameObject marker in new List<GameObject>(calibMarkers))
+            {
+                if (MarkerAttachment.GetTarget(new[] { marker }) == scalable)
+                {
+                    calibMarkers.Remove(marker);
+                    Destroy(marker);
+                }
+            }
+
+            Destroy(scalable.gameObject);
+        }
+
         /// <summary> Delete the measurement attached to the given label. </summary>
         /// <param name="label"> The label of the measurement that needs to be deleted. </param>
         public void DeleteMeasurement(GameObject label)
         {
-            if (label == measurementsInv.selectedLabel)
-                snapshotManager.ClosePanel();
-
             measurementsInv.RemoveMeasurementOfLabel(label);
         }
 

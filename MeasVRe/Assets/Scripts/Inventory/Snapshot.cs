@@ -7,7 +7,10 @@ namespace MeasVRe
     /// </summary>
     public class Snapshot
     {
-        /// <summary> The measurement of this snapshot. </summary>
+        /// <summary>
+        /// The measurement of this snapshot. Snapshots are not connected to measurements, so this is null. It
+        /// remains for the logging server, which only accepts snapshots of a measurement.
+        /// </summary>
         public IMeasurable measurement;
 
         /// <summary> The file name id of the snapshot on the logging server. </summary>
@@ -19,9 +22,8 @@ namespace MeasVRe
         /// <summary> The snapshot as a texture. </summary>
         public Texture2D texture;
 
-        public Snapshot(IMeasurable measurement, Texture2D texture)
+        public Snapshot(Texture2D texture)
         {
-            this.measurement = measurement;
             this.texture = texture;
             encoded = this.texture.EncodeToPNG();
         }

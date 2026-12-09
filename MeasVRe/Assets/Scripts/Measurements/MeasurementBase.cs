@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 using System;
+using System.Globalization;
 
 namespace MeasVRe
 {
@@ -27,6 +28,13 @@ namespace MeasVRe
         /// for measurements visualisation.
         /// </summary>
         protected VisualizationPresets presets;
+
+        /// <summary>
+        /// Factor to convert a length in Unity units to the measured unit. This combines the
+        /// calibrated scale factor with the current scale of the object that the markers are
+        /// placed on, so the measured value stays the same when the object is grown or shrunk.
+        /// </summary>
+        protected float lengthFactor => presets.scaleFactor / MarkerAttachment.GetModelScale(markers);
 
         /// <inheritdoc/>
         public int id { get; set; } = -1;
@@ -95,16 +103,43 @@ namespace MeasVRe
         }
 
         /// <inheritdoc />
+        public string lengthUnit => presets.currentUnit.ToString();
+
+        /// <inheritdoc />
+        public List<Vector3> GetMarkerCoordinates()
+        {
+            List<Vector3> coordinates = new List<Vector3>();
+
+            foreach (GameObject marker in markers)
+                coordinates.Add(MarkerAttachment.GetModelPosition(marker) * presets.scaleFactor);
+
+            return coordinates;
+        }
+
+        // Numbers are always written with a point as the decimal separator.
+        static string Format(float number)
+        {
+            return number.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <inheritdoc />
         public virtual string ToJSON()
         {
-            string json = String.Format("{{\"id\":{0},\"type\":\"{1}\",\"value\":{2},\"markers\":[",
-                                     id, type, value.ToString());
+            string valueText = Convert.ToString(value, CultureInfo.InvariantCulture);
+            string json = String.Format(CultureInfo.InvariantCulture,
+                                        "{{\"id\":{0},\"type\":\"{1}\",\"value\":{2},\"unit\":\"{3}\",\"markers\":[",
+                                        id, type, valueText, lengthUnit);
 
             foreach (GameObject marker in markers)
             {
                 Vector3 pos = marker.transform.position;
-                json += String.Format("[{0},{1},{2}],", pos.x, pos.y, pos.z);
+                json += String.Format(CultureInfo.InvariantCulture, "[{0},{1},{2}],", pos.x, pos.y, pos.z);
             }
+
+            // The coordinates of the markers in the unit of the measurement.
+            json = json.Trim(',') + "],\"coordinates\":[";
+            foreach (Vector3 c in GetMarkerCoordinates())
+                json += String.Format(CultureInfo.InvariantCulture, "[{0},{1},{2}],", c.x, c.y, c.z);
 
             return json.Trim(',') + "]}";
         }
@@ -112,7 +147,23 @@ namespace MeasVRe
         /// <inheritdoc />
         public virtual string ToCSV()
         {
-            return type + "," + value.ToString();
+            return type + "," + Convert.ToString(value, CultureInfo.InvariantCulture) + "," + lengthUnit;
+        }
+
+        /// <inheritdoc />
+        public string MarkersToCSV(int columns)
+        {
+            string csv = "";
+            List<Vector3> coordinates = GetMarkerCoordinates();
+
+            for (int i = 0; i < columns; i++)
+            {
+                csv += i < coordinates.Count
+                       ? "," + Format(coordinates[i].x) + "," + Format(coordinates[i].y) + "," + Format(coordinates[i].z)
+                       : ",,,";
+            }
+
+            return csv;
         }
     }
 }

@@ -24,6 +24,16 @@ namespace MeasVRe
             return mainCamera.transform.forward;
         }
 
+        /// <summary> Get the position of the main camera. </summary>
+        /// <returns> The world position of the main camera. </returns>
+        public static Vector3 GetCameraPosition()
+        {
+            if (mainCamera == null)
+                mainCamera = Camera.main;
+
+            return mainCamera.transform.position;
+        }
+
         /// <summary> Draw a line between the two 3D points. </summary>
         /// <param name="linePrefab"> Prefab with a LineRenderer component </param>
         /// <param name="p1"> Starting point of the line. </param>

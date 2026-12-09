@@ -66,8 +66,8 @@ namespace MeasVRe
                         triangles.Add(first);
                     }
 
-                    area += Vector3.Dot(vertices[first] - vertices[(int)hull[i]],
-                                        vertices[first] - vertices[(int)hull[i - 1]]) / 2.0f;
+                    area += Vector3.Cross(vertices[first] - vertices[(int)hull[i]],
+                                          vertices[first] - vertices[(int)hull[i - 1]]).magnitude / 2.0f;
                 }
             }
             else if (dimensions == 3)
@@ -84,12 +84,12 @@ namespace MeasVRe
                     triangles.Add((int)hull[3 * i + 1]);
                     triangles.Add((int)hull[3 * i]);
 
-                    area += Vector3.Dot(vertices[triangles[3 * i]] - vertices[triangles[3 * i + 1]],
-                                        vertices[triangles[3 * i]] - vertices[triangles[3 * i + 2]]) / 2.0f;
+                    area += Vector3.Cross(vertices[triangles[3 * i]] - vertices[triangles[3 * i + 1]],
+                                          vertices[triangles[3 * i]] - vertices[triangles[3 * i + 2]]).magnitude / 2.0f;
                 }
             }
 
-            return area * presets.scaleFactor * presets.scaleFactor;
+            return area * lengthFactor * lengthFactor;
         }
 
         /// <summary>

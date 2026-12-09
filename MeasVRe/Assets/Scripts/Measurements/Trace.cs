@@ -20,7 +20,7 @@ namespace MeasVRe
                                            markers[i - 1].transform.position);
             }
 
-            return length * presets.scaleFactor;
+            return length * lengthFactor;
         }
 
         /// <summary>

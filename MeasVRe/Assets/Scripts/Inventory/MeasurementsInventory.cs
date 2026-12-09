@@ -111,26 +111,25 @@ namespace MeasVRe.Inventory
             selectedLabel = null;
         }
 
-        /// <summary>  Add a snapshot to a measurement. </summary>
-        /// <param name="measurement">  The measurement to add the snapshot to. </param>
-        /// <param name="snapshot">  The new snapshot </param>
-        public void AddSnapshot(IMeasurable measurement, Texture2D snapshot)
+        /// <summary> The snapshots that were taken. They are not connected to measurements. </summary>
+        public List<Snapshot> snapshots { get; } = new List<Snapshot>();
+
+        /// <summary> Add a snapshot. </summary>
+        /// <param name="texture"> The picture. </param>
+        /// <returns> The new snapshot. </returns>
+        public Snapshot AddSnapshot(Texture2D texture)
         {
-            Snapshot newSnapshot = new Snapshot(measurement, snapshot);
-            measurement.snapshots.Add(newSnapshot);
-            logManager.RegisterChange(Log.Changes.ChangeType.Added, newSnapshot);
+            Snapshot newSnapshot = new Snapshot(texture);
+            snapshots.Add(newSnapshot);
+            return newSnapshot;
         }
 
-        /// <summary>  Remove a snapshot from a measurement. </summary>
-        /// <param name="measurement"> The measurement to remove the snapshot from. </param>
+        /// <summary> Remove a snapshot. </summary>
         /// <param name="snapshot"> The snapshot to remove. </param>
         public void RemoveSnapshot(Snapshot snapshot)
         {
-            if (snapshot.measurement.snapshots.Remove(snapshot))
-            {
-                logManager.RegisterChange(Log.Changes.ChangeType.Deleted, snapshot);
+            if (snapshots.Remove(snapshot))
                 Destroy(snapshot.texture);
-            }
         }
 
         /// <summary> Remove all measurements attached to a given marker. </summary>
@@ -162,22 +161,45 @@ namespace MeasVRe.Inventory
             for (int i = measurements.Count - 1; i >= 0; i--)
             {
                 if (measurements[i].markers.Contains(marker))
-                {
-                    // This works, but destroying and reinstantiating a large amount of
-                    // visualization objects can become costly. Should consider updating the
-                    // visualization objects instead.
-                    measurements[i].RemoveVisualization();
-                    measurements[i].Measure();
-                    if (selected == measurements[i])
-                    {
-                        GameObject label = measurements[i].GetLabel();
-                        label.GetComponentInChildren<Image>().color = presets.selectedLabelColor;
-                        selectedLabel = label;
-                    }
-
-                    logManager.RegisterChange(Log.Changes.ChangeType.Modified, measurements[i]);
-                }
+                    Revisualize(measurements[i], true);
             }
+        }
+
+        /// <summary>
+        /// Recalculate and revisualize all measurements taken with markers on the given scalable
+        /// object. This is called when the object is grown or shrunk, so that the lines and
+        /// labels follow the markers and the values use the new scale.
+        /// </summary>
+        /// <param name="scalable"> The object that was scaled. </param>
+        /// <param name="log">
+        /// Whether to register the change with the log manager. This is false while the object is
+        /// still being scaled to avoid flooding the logging server.
+        /// </param>
+        public void UpdateMeasurementsOfScalable(ScalableObject scalable, bool log)
+        {
+            for (int i = measurements.Count - 1; i >= 0; i--)
+            {
+                if (MarkerAttachment.GetTarget(measurements[i].markers) == scalable)
+                    Revisualize(measurements[i], log);
+            }
+        }
+
+        // Destroying and reinstantiating a large amount of visualization objects can become
+        // costly. Should consider updating the visualization objects instead.
+        void Revisualize(IMeasurable measurement, bool log)
+        {
+            measurement.RemoveVisualization();
+            measurement.Measure();
+
+            if (selected == measurement)
+            {
+                GameObject label = measurement.GetLabel();
+                label.GetComponentInChildren<Image>().color = presets.selectedLabelColor;
+                selectedLabel = label;
+            }
+
+            if (log)
+                logManager.RegisterChange(Log.Changes.ChangeType.Modified, measurement);
         }
 
         /// <summary>
@@ -211,50 +233,32 @@ namespace MeasVRe.Inventory
             Directory.CreateDirectory(folder);
             string filePath;
 
+            string stamp = DateTime.Now.ToString("yyyy-dd-M-HHmmss");
+
             if (dataFormat == DataFormat.CSV)
             {
-                filePath = folder + DateTime.Now.ToString("yyyy-dd-M-HHmmss") + ".csv";
+                filePath = folder + stamp + ".csv";
                 WriteToCSV(folder, filePath);
             }
             else
             {
-                filePath = folder + DateTime.Now.ToString("yyyy-dd-M-HHmmss") + ".json";
+                filePath = folder + stamp + ".json";
                 WriteToJSON(folder, filePath);
             }
 
+            SaveSnapshots(folder + stamp);
             return filePath;
         }
 
         void WriteToJSON(string folder, string filePath)
         {
-            int numSnapshots = 0;
-            string snapshotPath = folder;
-
             using (StreamWriter sw = File.CreateText(filePath))
             {
                 sw.WriteLine("\"measurements\":[");
 
                 for (int i = 0; i < measurements.Count; i++)
                 {
-                    string json = measurements[i].ToJSON();
-                    sw.Write(measurements[i].snapshots.Count > 0 ? json.Trim('}') + ",\"snapshots\":[" : json);
-                    for (int j = 0; j < measurements[i].snapshots.Count; j++)
-                    {
-                        byte[] img = measurements[i].snapshots[j].encoded;
-                        string imgName = "snapshot-" + numSnapshots.ToString() + ".png";
-                        sw.Write(j == 0 ? imgName : "," + imgName);
-                        string imgPath = snapshotPath + imgName;
-
-                        new System.Threading.Thread(() =>
-                        {
-                            File.WriteAllBytes(imgPath, img);
-                        }).Start();
-
-                        numSnapshots++;
-
-                        if (j == measurements[i].snapshots.Count - 1)
-                            sw.WriteLine("]}");
-                    }
+                    sw.Write(measurements[i].ToJSON());
 
                     if (i != measurements.Count - 1)
                         sw.WriteLine(",");
@@ -266,41 +270,38 @@ namespace MeasVRe.Inventory
 
         void WriteToCSV(string folder, string filePath)
         {
-            int numSnapshots = 0;
-            string snapshotPath = folder;
-
             using (StreamWriter sw = File.CreateText(filePath))
             {
-                sw.WriteLine("type,value,snapshots");
+                // Each measurement gets columns for the coordinates of its markers. The number of
+                // columns is that of the measurement with the most markers.
+                int maxMarkers = 0;
+                foreach (IMeasurable m in measurements)
+                    maxMarkers = Math.Max(maxMarkers, m.markers.Count);
+
+                string header = "type,value,unit";
+                for (int i = 1; i <= maxMarkers; i++)
+                    header += ",marker" + i + "_x,marker" + i + "_y,marker" + i + "_z";
+
+                sw.WriteLine(header);
 
                 foreach (IMeasurable m in measurements)
                 {
-                    sw.Write(m.ToCSV());
-
-                    for (int i = 0; i < m.snapshots.Count; i++)
-                    {
-                        byte[] img = m.snapshots[i].encoded;
-                        string imgName = "snapshot-" + numSnapshots.ToString() + ".png";
-                        sw.Write("," + imgName);
-                        string imgPath = snapshotPath + imgName;
-
-                        new System.Threading.Thread(() =>
-                        {
-                            File.WriteAllBytes(imgPath, img);
-                        }).Start();
-
-                        numSnapshots++;
-                    }
+                    sw.Write(m.ToCSV() + m.MarkersToCSV(maxMarkers));
 
                     sw.Write("\n");
                 }
             }
         }
 
-        void SaveSnapshots(IMeasurable measurement)
+        // Save the snapshots as PNG files next to the data file. Their names start with the name of the data file.
+        void SaveSnapshots(string pathWithoutExtension)
         {
-
+            for (int i = 0; i < snapshots.Count; i++)
+            {
+                byte[] image = snapshots[i].encoded;
+                string imagePath = pathWithoutExtension + "-snapshot-" + i + ".png";
+                new System.Threading.Thread(() => File.WriteAllBytes(imagePath, image)).Start();
+            }
         }
     }
 }
-

@@ -18,6 +18,16 @@ namespace MeasVRe
         /// <summary> Snapshots of this measurement. </summary>
         List<Snapshot> snapshots { get; }
 
+        /// <summary> Unit of the lengths in the measurement and of the marker coordinates. </summary>
+        string lengthUnit { get; }
+
+        /// <summary>
+        /// Get the coordinates of the markers in the unit of the measurement. For markers on a scalable
+        /// object these are relative to the origin of the object and at its original scale.
+        /// </summary>
+        /// <returns> One position for each marker, in the order of the markers. </returns>
+        List<Vector3> GetMarkerCoordinates();
+
         /// <summary> Calculate the value of the measurement and create the visualization. </summary>
         void Measure();
 
@@ -28,12 +38,20 @@ namespace MeasVRe
         /// <summary> Remove all visualization objects of the measurement. </summary>
         void RemoveVisualization();
 
+        /// <summary>
+        /// Get the marker coordinates as comma-separated values: a leading comma and x, y, z
+        /// for each marker, padded with empty values up to the given number of markers.
+        /// </summary>
+        /// <param name="columns"> The number of markers to write columns for. </param>
+        /// <returns>A string with the coordinates, for example ",1,2,3,4,5,6".</returns>
+        string MarkersToCSV(int columns);
+
         /// <summary> Get a JSON representation of the measurement. </summary>
         /// <returns>A string with the JSON data.</returns>
         string ToJSON();
 
         /// <summary> Get a CSV representation of the measurement. </summary>
-        /// <returns>A string with the measurement data as comma-separated values.</returns>
+        /// <returns>A string with the type, value and unit of the measurement as comma-separated values.</returns>
         string ToCSV();
     }
 }

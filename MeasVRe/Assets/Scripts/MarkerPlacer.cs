@@ -28,6 +28,24 @@ namespace MeasVRe
         [Tooltip("The attach point of the new marker if snap is turned off")]
         Transform markerAnchor;
 
+        // The controller and fingertip of the pointer hand. These are swapped for left-handed users.
+        Transform controllerTransform => HandRoles.instance != null && HandRoles.instance.pointerController != null
+                                         ? HandRoles.instance.pointerController : controller.transform;
+
+        Transform anchorTransform => HandRoles.instance != null && HandRoles.instance.pointerController != null
+                                     ? HandRoles.instance.pointerAnchor : markerAnchor;
+
+        // Where a marker is placed when snapping is off: the tip of the controller.
+        Vector3 tipPosition => HandRoles.instance != null && HandRoles.instance.pointerTip != null
+                               ? HandRoles.instance.pointerTip.position : anchorTransform.position;
+
+        /// <summary> The current snapping mode. </summary>
+        public SnapOptions currentSnapMode => snapMode;
+
+        [SerializeField]
+        [Tooltip("The snap toggles in the menu: surface, vertex, edge and none.")]
+        UnityEngine.UI.Toggle[] snapToggles;
+
         // The object that shows a preview of where a marker will be snapped to if snapping is on.
         GameObject snapPreview;
 
@@ -128,12 +146,12 @@ namespace MeasVRe
         // can be snapped, false otherwise. The result is written to the passed variable.
         bool TryGetSnapPos(out Vector3 snapPos)
         {
-            snapPos = markerAnchor.position;
+            snapPos = anchorTransform.position;
 
             // All layers except for the UI and Ignore Raycast layers.
             int layerMask = ~(1 << 2 | 1 << 5);
 
-            if (Physics.Raycast(markerAnchor.position, controller.transform.forward, out RaycastHit hit, Mathf.Infinity, layerMask,
+            if (Physics.Raycast(anchorTransform.position, controllerTransform.forward, out RaycastHit hit, Mathf.Infinity, layerMask,
                                 QueryTriggerInteraction.Ignore))
             {
                 snapPos = hit.point;
@@ -147,6 +165,30 @@ namespace MeasVRe
             }
 
             return false;
+        }
+
+        // Find the scalable object the controller is pointing at, if any.
+        ScalableObject FindScalableTarget()
+        {
+            int layerMask = ~(1 << 2 | 1 << 5);
+
+            if (Physics.Raycast(anchorTransform.position, controllerTransform.forward, out RaycastHit hit,
+                                Mathf.Infinity, layerMask, QueryTriggerInteraction.Ignore))
+                return hit.collider.GetComponentInParent<ScalableObject>();
+
+            return null;
+        }
+
+        /// <summary> Go to the next snapping mode: surface, vertex, edge and none. </summary>
+        public void CycleSnapMode()
+        {
+            SnapOptions next = (SnapOptions)(((int)snapMode + 1) % 4);
+            SetSnapOption(next.ToString());
+
+            if (snapToggles != null && snapToggles.Length > (int)next && snapToggles[(int)next] != null)
+                snapToggles[(int)next].SetIsOnWithoutNotify(true);
+
+            MainManager.EnqueueMessage("Snap to " + (next == SnapOptions.none ? "free" : next.ToString()));
         }
 
         /// <summary> Set the current snapping mode. </summary>
@@ -169,9 +211,14 @@ namespace MeasVRe
             if (snapMode != SnapOptions.none)
                 TryGetSnapPos(out markerPos);
             else
-                markerPos = markerAnchor.position;
+                markerPos = tipPosition;
 
-            return Instantiate(visualizationPresets.markerPrefab, markerPos, controller.transform.rotation);
+            GameObject marker = Instantiate(visualizationPresets.markerPrefab, markerPos,
+                                            controllerTransform.rotation);
+
+            // Markers placed on a scalable object follow it when it is scaled.
+            MarkerAttachment.Attach(marker, FindScalableTarget());
+            return marker;
         }
 
         /// <summary>
@@ -183,6 +230,12 @@ namespace MeasVRe
         {
             if (snapMode != SnapOptions.none && TryGetSnapPos(out Vector3 markerPos))
                 marker.transform.position = markerPos;
+
+            // The marker may have been moved onto another scalable object. If the controller
+            // does not point at one, the marker stays attached to the object it was on.
+            ScalableObject newTarget = FindScalableTarget();
+            if (newTarget != null)
+                MarkerAttachment.Attach(marker, newTarget);
         }
     }
 }

@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.XR.Interaction.Toolkit;
+
 
 namespace MeasVRe
 {
@@ -30,7 +30,7 @@ namespace MeasVRe
         InputAction deleteAction;
 
         // Grab interactable attached to this object.
-        private XRBaseInteractable grabInteractable;
+        private UnityEngine.XR.Interaction.Toolkit.Interactables.XRBaseInteractable grabInteractable;
 
         private void OnDisable()
         {
@@ -44,7 +44,7 @@ namespace MeasVRe
         {
             selectAction.performed += ctx => selectEvent.Raise(gameObject);
             deleteAction.performed += ctx => deleteEvent.Raise(gameObject);
-            grabInteractable = GetComponent<XRGrabInteractable>();
+            grabInteractable = GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>();
         }
 
         private void OnTriggerEnter(Collider other)

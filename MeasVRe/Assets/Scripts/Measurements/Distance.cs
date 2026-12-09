@@ -14,7 +14,7 @@ namespace MeasVRe
         /// <returns> The calculated distance. </returns>
         public override float CalculateMeasurement()
         {
-            return Vector3.Distance(markers[0].transform.position, markers[1].transform.position) * presets.scaleFactor;
+            return Vector3.Distance(markers[0].transform.position, markers[1].transform.position) * lengthFactor;
         }
 
         /// <summary>

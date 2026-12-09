@@ -41,7 +41,7 @@ namespace MeasVRe
             axis2 = new Vector3(axis[3], axis[4], axis[5]);
             axis3 = new Vector3(axis[6], axis[7], axis[8]);
 
-            return volume * Mathf.Pow(presets.scaleFactor, 3);
+            return volume * Mathf.Pow(lengthFactor, 3);
         }
 
         /// <summary>
