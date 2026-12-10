@@ -23,12 +23,37 @@ namespace MeasVRe
         float depth = 3f;
 
         GameObject popup;
+        float maxWidth;
+        bool alignLeft;
 
         /// <summary> The text of the popup. </summary>
         public string Text
         {
             get => text;
             set => text = value;
+        }
+
+        /// <summary> Font size of the popup, in the units of the canvas. </summary>
+        public float FontSize
+        {
+            get => fontSize;
+            set => fontSize = value;
+        }
+
+        /// <summary>
+        /// The maximum width of the popup, in the units of the canvas. Longer text wraps. 0 means no limit.
+        /// </summary>
+        public float MaxWidth
+        {
+            get => maxWidth;
+            set => maxWidth = value;
+        }
+
+        /// <summary> Align the left side of the popup with the left side of the element instead of centring it. </summary>
+        public bool AlignLeft
+        {
+            get => alignLeft;
+            set => alignLeft = value;
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -84,6 +109,11 @@ namespace MeasVRe
             tmp.raycastTarget = false;
 
             Vector2 size = tmp.GetPreferredValues(text) + new Vector2(6f, 3f);
+            if (maxWidth > 0f && size.x > maxWidth)
+            {
+                tmp.textWrappingMode = TextWrappingModes.Normal;
+                size = new Vector2(maxWidth, tmp.GetPreferredValues(text, maxWidth - 6f, 0f).y + 3f);
+            }
 
             GameObject background = new GameObject("Background", typeof(RectTransform), typeof(Image));
             background.transform.SetParent(rect, false);
@@ -101,8 +131,9 @@ namespace MeasVRe
             }
 
             // Centered above the element, and a little in front of it.
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
-            rect.pivot = new Vector2(0.5f, 0f);
+            float x = alignLeft ? 0f : 0.5f;
+            rect.anchorMin = rect.anchorMax = new Vector2(x, 1f);
+            rect.pivot = new Vector2(x, 0f);
             rect.sizeDelta = size;
             rect.anchoredPosition = new Vector2(0f, 2f);
             rect.localPosition += new Vector3(0f, 0f, -depth);

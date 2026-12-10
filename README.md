@@ -40,7 +40,7 @@ switched off with "Show hints" in the Settings menu).
 
 Pointer hand (right by default):
 
-    * Stick: forward/back moves you in the direction you are looking; left/right turns you in steps of 45 degrees.
+    * Stick: forward/back moves you in the direction you are looking; left/right turns you continuously (the further you push, the faster).
     * Trigger: press a menu button; select a marker or a measurement label; place a marker on a
       surface or on a scalable object (in empty space only when snapping is set to Free).
     * Grip: grab the first marker, label or object that the ray hits to move it (only that one, not
@@ -54,14 +54,14 @@ Palette hand (left by default):
 
     * Raise the hand in front of you to show the menus around it. Flick the stick left or right
       to flip through them; the menu at the front is the one that can be used with the pointer.
-      When the palette is hidden the stick turns in steps of 45 degrees (snap turn).
+      When the palette is hidden this stick also turns you continuously.
     * X (A when left-handed): pin the menus in place, press again to let them follow the hand.
     * Y (B when left-handed): undo the last marker or measurement.
     * Stick click: take a snapshot at any time (after a countdown of 3 seconds).
 
 In the Editor, the W, A, S, D keys move, the Q and E keys turn, the `-` and `=` keys shrink and grow
 the object and `0` restores its size. Movement and turning are done by the `RigNavigation` component
-on the XR Rig, where the speed and the turn angle can be changed. Movement stays at the current
+on the XR Rig, where the moving and turning speeds can be changed. Movement stays at the current
 height. Which hand is which is handled by `HandRoles`, the pointing logic is in `PointerController`
 and the menus on the ring are in `PaletteCarousel`.
 
@@ -76,16 +76,18 @@ the calibration panel when the application starts, as in earlier versions.
 All menus are on the palette, a ring around the palette hand (like in Tilt Brush). All menus have the same size (`Panel Size` in `PaletteCarousel`). The ring turns
 around the pointing direction of the palette controller: the front menu is on top, above the hand,
 and follows the position and orientation of the hand. Flip through it with the stick of the palette hand.
-Messages are shown on a bar beyond the far edge of the front menu (and in the hints).
+Messages are shown on a bar just above the front menu (and in the hints).
 
     * Measure: square icon buttons to pick the type of measurement to take with the selected
       markers (distance, angle, trace, area, volume) and to calibrate. A popup explains a button
       while the pointer hovers over it.
-    * Markers: "Clear Selection" and where new markers snap to (Surface, Vertex, Edge or Free).
+    * Markers: "Select all", "Invert selection", "Clear selection" and "Delete selected" (which deletes the selected
+      markers and the measurements that use them), and where new markers snap to (Surface, Vertex, Edge or Free).
+      A message tells how many markers are selected afterwards.
     * Import and Objects: see below.
     * Save: "Download" saves the measurements locally as CSV or JSON. The "Logging Server >" button
       switches to the logging server settings (host, port, key, upload); "< Save" switches back.
-    * Settings: Left-handed, Show hints, and whether the controllers and menus are in snapshots (by default they are left out).
+    * Settings: Left-handed, Show hints, and whether the controllers and menus are in snapshots (by default they are left out). The checkboxes are as large as the Snap To checkboxes in the Markers menu.
     * Snapshots: always on the ring. Snapshots are not connected to measurements. Add takes a picture of what
       you see after a countdown of 3 seconds (without the menus and hints in it), and < > browse them.
     * Calibration and Create Project: these join the ring while they are needed, and come to the front
@@ -98,22 +100,23 @@ pointing at a placed marker to select or unselect it (selected markers have a di
 Measure menu (a distance needs 2 selected markers, and so on).
 
 Markers are selected when they are placed and unselected after a measurement is taken. These
-behaviours can be changed with the Select New Markers / Unselect After Measurement toggles and a
-"Select All" button, which are hidden in the menu by default (re-enable the objects in the
-MeasVRe prefab under Palette Ring > Markers Slot to use them).
+behaviours can be changed with the Select New Markers / Unselect After Measurement toggles, which
+are hidden in the menu by default (re-enable the objects in the MeasVRe prefab under
+Palette Ring > Markers Slot to use them).
 
 ## Importing and removing objects
 The Import and Objects menus on the palette are two lists:
 
     * Import: the .obj files that can be imported. Press a file to add it to the scene.
-      "Rescan" updates the list after you have added files.
+      "Rescan" updates the list after you have added files. Long file names are shortened on the
+      button; the whole name is shown in a popup while the pointer is on it.
     * In Scene: the objects that can be scaled. Press "Remove <name>" to remove an object together
       with the markers placed on it and the measurements taken with these markers.
 
 Wavefront OBJ files are read from the `Models` folder in the application's persistent data path.
 On a Quest this is `Android/data/<package name>/files/Models` (visible when the headset is
 connected to a computer, or with `adb push model.obj /sdcard/Android/data/<package name>/files/Models/`);
-the Objects menu shows the exact path. In the Unity Editor it is the `Models` folder in the
+the Import menu shows the exact path. In the Unity Editor it is the `Models` folder in the
 persistent data path of the project.
 
 Files larger than 300 MB are refused (`Max File Size` in the ModelImporter component), because a

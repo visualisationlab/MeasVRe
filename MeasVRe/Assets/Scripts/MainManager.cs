@@ -349,6 +349,40 @@ namespace MeasVRe
                 markersInv.SelectAll();
             else
                 markersInv.UnselectAll();
+
+            ReportMarkerSelection();
+        }
+
+        /// <summary> Select the markers that are not selected and unselect the selected ones. </summary>
+        public void InvertMarkerSelection()
+        {
+            markersInv.InvertSelection();
+            ReportMarkerSelection();
+        }
+
+        /// <summary>
+        /// Delete the selected markers and the measurements that use them.
+        /// </summary>
+        public void DeleteSelectedMarkers()
+        {
+            List<GameObject> selectedMarkers = new List<GameObject>(markersInv.selected);
+
+            if (selectedMarkers.Count == 0)
+            {
+                EnqueueMessage("No markers selected");
+                return;
+            }
+
+            foreach (GameObject marker in selectedMarkers)
+                DeleteMarker(marker);
+
+            EnqueueMessage(selectedMarkers.Count + (selectedMarkers.Count == 1 ? " marker deleted" : " markers deleted"));
+        }
+
+        // Tell the user how many markers are selected.
+        void ReportMarkerSelection()
+        {
+            EnqueueMessage(markersInv.selected.Count + " of " + markersInv.markers.Count + " markers selected");
         }
 
         /// <summary>

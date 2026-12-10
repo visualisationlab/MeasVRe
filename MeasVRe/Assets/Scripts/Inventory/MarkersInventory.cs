@@ -64,31 +64,37 @@ namespace MeasVRe.Inventory
         /// <param name="marker"> The marker to unselect. </param>
         public void Unselect(GameObject marker)
         {
-            if (m_selected.Remove(marker))
+            if (m_selected.Remove(marker) && marker != null)
                 marker.GetComponent<Renderer>().material.color = visualizationPresets.baseMarkerColor;
         }
 
         /// <summary> Select all markers in the inventory. </summary>
         public void SelectAll()
         {
-            m_selected = new List<GameObject>(m_markers);
-            selected = m_selected.AsReadOnly();
-
-            foreach (GameObject marker in m_selected)
-            {
-                marker.GetComponent<Renderer>().material.color = visualizationPresets.selectedMarkerColor;
-            }
+            foreach (GameObject marker in new List<GameObject>(m_markers))
+                Select(marker);
         }
 
         /// <summary> Unselect all markers in the inventory. </summary>
         public void UnselectAll()
         {
-            foreach (GameObject marker in selected)
-            {
-                marker.GetComponent<Renderer>().material.color = visualizationPresets.baseMarkerColor;
-            }
+            foreach (GameObject marker in new List<GameObject>(m_selected))
+                Unselect(marker);
 
             m_selected.Clear();
+        }
+
+        /// <summary> Select the markers that are not selected and unselect the ones that are. </summary>
+        public void InvertSelection()
+        {
+            List<GameObject> wasSelected = new List<GameObject>(m_selected);
+            UnselectAll();
+
+            foreach (GameObject marker in new List<GameObject>(m_markers))
+            {
+                if (!wasSelected.Contains(marker))
+                    Select(marker);
+            }
         }
     }
 }

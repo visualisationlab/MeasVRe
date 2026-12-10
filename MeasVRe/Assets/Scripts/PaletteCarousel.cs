@@ -35,6 +35,7 @@ namespace MeasVRe
             [NonSerialized] public BaseRaycaster[] raycasters;
             [NonSerialized] public CanvasGroup contentGroup;
             [NonSerialized] public Image backdrop;
+            [NonSerialized] public RectTransform backdropRect;
             [NonSerialized] public GameObject frame;
         }
 
@@ -45,6 +46,14 @@ namespace MeasVRe
         Transform ring;
 
         [SerializeField] List<Panel> panels = new List<Panel>();
+
+        [SerializeField]
+        [Tooltip("The status message bar. It is kept just above the menu at the front.")]
+        Transform messageSlot;
+
+        [SerializeField]
+        [Tooltip("Distance in metres between the top of the front menu and the centre of the message bar.")]
+        float messageOffset = 0.03f;
 
         [Header("Layout")]
         [SerializeField]
@@ -130,6 +139,7 @@ namespace MeasVRe
                 if (panel.slot.transform.Find("Backdrop") is RectTransform backdrop)
                 {
                     backdrop.sizeDelta = panelSize * 1000f;
+                    panel.backdropRect = backdrop;
                     panel.backdrop = backdrop.GetComponent<Image>();
                     panel.frame = CreateFrame(backdrop);
                 }
@@ -412,6 +422,22 @@ namespace MeasVRe
                 if (panel.frame != null)
                     panel.frame.SetActive(wireframe);
             }
+
+            UpdateMessageSlot();
+        }
+
+        // The status messages are just above the menu at the front. Like that menu they face the user, with their
+        // top towards the pointing direction.
+        void UpdateMessageSlot()
+        {
+            if (messageSlot == null || front == null || front.backdropRect == null)
+                return;
+
+            RectTransform backdrop = front.backdropRect;
+            Vector3 scale = backdrop.lossyScale;
+            Vector3 top = backdrop.position + backdrop.up * (backdrop.rect.height * 0.5f * scale.y + messageOffset * ring.lossyScale.y);
+            messageSlot.position = top;
+            messageSlot.rotation = backdrop.rotation;
         }
     }
 }

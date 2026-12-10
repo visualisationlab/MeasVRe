@@ -6,7 +6,7 @@ namespace MeasVRe
     /// <summary>
     /// Lets the user move around. Add this component to the XR rig.
     /// The thumbstick of the pointer hand (the right hand by default) moves the user forward and backward in
-    /// the direction they are looking, and turns the user in steps (snap turn) when pushed left or right. The
+    /// the direction they are looking, and turns the user continuously when pushed left or right. The
     /// thumbstick of the other hand also turns.
     /// While the palette with the menus is up, that thumbstick flips through the menus instead. The
     /// hands are swapped for left-handed users, see <see cref="HandRoles"/>. In the Unity Editor the
@@ -24,26 +24,20 @@ namespace MeasVRe
         [Tooltip("The thumbstick must be pushed further than this before the user moves.")]
         float moveDeadZone = 0.15f;
 
-        [Header("Snap turn")]
+        [Header("Turning")]
         [SerializeField]
-        [Tooltip("Angle in degrees of one turn.")]
-        float turnAngle = 45f;
+        [Tooltip("Turning speed in degrees per second when the thumbstick is fully pushed sideways.")]
+        float turnSpeed = 90f;
 
         [SerializeField]
         [Range(0f, 1f)]
-        [Tooltip("The thumbstick must be pushed sideways further than this to turn.")]
-        float turnActivation = 0.75f;
-
-        [SerializeField]
-        [Range(0f, 1f)]
-        [Tooltip("The thumbstick must return closer to the center than this before the next turn is possible.")]
-        float turnRelease = 0.4f;
+        [Tooltip("The thumbstick must be pushed sideways further than this before the user turns.")]
+        float turnDeadZone = 0.2f;
 
         InputAction moveKeys;
         InputAction turnKeys;
 
         Transform head;
-        bool turned;
 
         void Awake()
         {
@@ -116,7 +110,7 @@ namespace MeasVRe
             transform.position += (forward * input.y + right * input.x) * (moveSpeed * Time.deltaTime);
         }
 
-        // Turn by a fixed angle each time the thumbstick is pushed to the side.
+        // Turn continuously while the thumbstick is pushed to the side.
         void Turn()
         {
             HandRoles roles = HandRoles.instance;
@@ -131,22 +125,15 @@ namespace MeasVRe
                     stick = other;
             }
 
-            float x = stick.x + turnKeys.ReadValue<float>();
-
-            if (turned)
-            {
-                if (Mathf.Abs(x) < turnRelease)
-                    turned = false;
-
+            float x = Mathf.Clamp(stick.x + turnKeys.ReadValue<float>(), -1f, 1f);
+            if (Mathf.Abs(x) < turnDeadZone)
                 return;
-            }
 
-            if (Mathf.Abs(x) > turnActivation && Mathf.Abs(x) > Mathf.Abs(stick.y))
-            {
-                // Rotate around the user's head so that the user stays in place.
-                transform.RotateAround(head.position, Vector3.up, Mathf.Sign(x) * turnAngle);
-                turned = true;
-            }
+            // Rescale so that the speed starts at zero at the edge of the dead zone.
+            float amount = Mathf.Sign(x) * (Mathf.Abs(x) - turnDeadZone) / (1f - turnDeadZone);
+
+            // Rotate around the user's head so that the user stays in place.
+            transform.RotateAround(head.position, Vector3.up, amount * turnSpeed * Time.deltaTime);
         }
     }
 }

@@ -78,7 +78,9 @@ namespace MeasVRe.Import
             rows.Clear();
 
             if (folderText != null)
-                folderText.text = "Put .obj files in:\n" + importer.folderPath;
+                // The path has no spaces, so allow it to wrap after each slash.
+                folderText.text = "Put .obj files in:\n" + importer.folderPath.Replace("/", "/\u200B");
+                FitFolderText();
 
             string[] files = importer.GetModelFiles();
             if (files.Length == 0)
@@ -102,6 +104,17 @@ namespace MeasVRe.Import
                 foreach (Transform footer in footerRows)
                     footer.SetAsLastSibling();
             }
+        }
+
+        // The menu layout does not make the text field as high as its text, so set the height here. The width of the
+        // field is the preferred width of its layout element, so the text wraps at that width.
+        void FitFolderText()
+        {
+            RectTransform rect = folderText.rectTransform;
+            LayoutElement layout = folderText.GetComponent<LayoutElement>();
+            float width = layout != null && layout.preferredWidth > 0f ? layout.preferredWidth : rect.rect.width;
+            float height = folderText.GetPreferredValues(folderText.text, width, 0f).y;
+            rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
         }
 
         void ShowPage(Transform list, int count, ref int page, System.Action<int> addItem, UnityEngine.Events.UnityAction next)
@@ -167,10 +180,32 @@ namespace MeasVRe.Import
         {
             // The names are shortened here. The text overflow settings of the label are not used because
             // the label has no height of its own, which makes the Ellipsis mode hide all of the text.
+            string full = text;
             if (text.Length > maxNameLength)
                 text = text.Substring(0, maxNameLength - 1) + "…";
 
-            button.GetComponentInChildren<TMP_Text>().text = text;
+            TMP_Text label = button.GetComponentInChildren<TMP_Text>();
+            label.text = text;
+
+            // A button with a shortened name shows the whole name in a popup while it is pointed at.
+            HoverTooltip tooltip = button.GetComponent<HoverTooltip>();
+            if (text != full)
+            {
+                if (tooltip == null)
+                    tooltip = button.AddComponent<HoverTooltip>();
+
+                // The popup is in the units of the button, and the text of the button is in its own units. The
+                // popup is at most 170 mm wide, so that it stays inside the menu when it starts at the button.
+                RectTransform owner = (RectTransform)button.transform;
+                tooltip.Text = full;
+                tooltip.FontSize = label.fontSize * label.rectTransform.lossyScale.y / owner.lossyScale.y;
+                tooltip.MaxWidth = 170f / (owner.lossyScale.x * 1000f);
+                tooltip.AlignLeft = true;
+            }
+            else if (tooltip != null)
+            {
+                Destroy(tooltip);
+            }
         }
     }
 }
