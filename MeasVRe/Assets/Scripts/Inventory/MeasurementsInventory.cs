@@ -235,7 +235,7 @@ namespace MeasVRe.Inventory
         {
             string folder = Path.Combine(Application.persistentDataPath, dataPath);
             Directory.CreateDirectory(folder);
-            string stamp = DateTime.Now.ToString("yyyy-dd-M-HHmmss");
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
 
             // The markers table: the markers in the scene, then any marker of a measurement that is not in it.
             List<GameObject> markerTable = new List<GameObject>();
