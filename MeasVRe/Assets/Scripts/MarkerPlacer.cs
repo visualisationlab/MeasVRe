@@ -151,8 +151,8 @@ namespace MeasVRe
             // All layers except for the UI and Ignore Raycast layers.
             int layerMask = ~(1 << 2 | 1 << 5);
 
-            if (Physics.Raycast(anchorTransform.position, controllerTransform.forward, out RaycastHit hit, Mathf.Infinity, layerMask,
-                                QueryTriggerInteraction.Ignore))
+            if (ClippingPlane.Raycast(anchorTransform.position, controllerTransform.forward, out RaycastHit hit, layerMask,
+                                      QueryTriggerInteraction.Ignore))
             {
                 snapPos = hit.point;
 
@@ -172,8 +172,8 @@ namespace MeasVRe
         {
             int layerMask = ~(1 << 2 | 1 << 5);
 
-            if (Physics.Raycast(anchorTransform.position, controllerTransform.forward, out RaycastHit hit,
-                                Mathf.Infinity, layerMask, QueryTriggerInteraction.Ignore))
+            if (ClippingPlane.Raycast(anchorTransform.position, controllerTransform.forward, out RaycastHit hit,
+                                      layerMask, QueryTriggerInteraction.Ignore))
                 return hit.collider.GetComponentInParent<ScalableObject>();
 
             return null;

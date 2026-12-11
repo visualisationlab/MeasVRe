@@ -19,6 +19,8 @@ namespace MeasVRe
         Marker,
         /// <summary> The label of a measurement. </summary>
         Label,
+        /// <summary> The handle of the clipping plane. </summary>
+        Plane,
         /// <summary> A menu on the palette. </summary>
         Palette
     }
@@ -136,7 +138,8 @@ namespace MeasVRe
         // first thing that the ray hits is a marker or label, so nothing behind an object is grabbed with it.
         void LimitSelection(HandRoles roles, Target target)
         {
-            bool pointerHit = target.context == PointerContext.Marker || target.context == PointerContext.Label;
+            bool pointerHit = target.context == PointerContext.Marker || target.context == PointerContext.Label ||
+                              target.context == PointerContext.Plane;
 
             foreach (XRRayInteractor ray in new[] { roles.pointerRay, roles.paletteRay })
             {
@@ -173,16 +176,20 @@ namespace MeasVRe
             }
 
             // The nearest physical object. Triggers are included, because labels have them.
-            RaycastHit[] hits = Physics.RaycastAll(origin, rayTransform.forward, 100f, layerMask,
-                                                   QueryTriggerInteraction.Collide);
+            RaycastHit[] hits = ClippingPlane.exists
+                ? ClippingPlane.RaycastAllWithBackfaces(origin, rayTransform.forward, 100f, layerMask, QueryTriggerInteraction.Collide)
+                : Physics.RaycastAll(origin, rayTransform.forward, 100f, layerMask, QueryTriggerInteraction.Collide);
             System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
             RaycastHit? hit = null;
             foreach (RaycastHit h in hits)
             {
                 // Skip the hands of the user.
+                // Parts of objects that are cut away by the clipping plane are not there for the user.
+                PointerTarget hitTarget = h.collider.GetComponentInParent<PointerTarget>();
                 if (h.collider.GetComponentInParent<HandRoles>() == null &&
-                    (h.collider.gameObject.layer != 2 || h.collider.GetComponentInParent<PointerTarget>() != null))
+                    (h.collider.gameObject.layer != 2 || hitTarget != null) &&
+                    (hitTarget != null || !ClippingPlane.IsClipped(h.point)))
                 {
                     hit = h;
                     break;
@@ -219,7 +226,12 @@ namespace MeasVRe
 
         static PointerContext ToContext(TargetKind kind)
         {
-            return kind == TargetKind.Marker ? PointerContext.Marker : PointerContext.Label;
+            switch (kind)
+            {
+                case TargetKind.Marker: return PointerContext.Marker;
+                case TargetKind.Plane: return PointerContext.Plane;
+                default: return PointerContext.Label;
+            }
         }
 
         // The trigger clicks menus, which is done by the XR Interaction Toolkit.
@@ -374,6 +386,9 @@ namespace MeasVRe
                     case PointerContext.Label:
                         manager.DeleteMeasurement(target.gameObject);
                         break;
+                    case PointerContext.Plane:
+                        ClippingPlane.Remove();
+                        break;
                     case PointerContext.Object:
                         if (target.scalable == grabbed)
                             ReleaseObject();
@@ -441,6 +456,10 @@ namespace MeasVRe
                     lines.Add("Trigger: select");
                     lines.Add("Grip: move");
                     lines.Add(b + " (hold): " + (deleteLine ?? "delete measurement"));
+                    break;
+                case PointerContext.Plane:
+                    lines.Add("Grip: move and rotate the clipping plane");
+                    lines.Add(b + " (hold): " + (deleteLine ?? "remove clipping plane"));
                     break;
                 case PointerContext.Object:
                     lines.Add("Trigger: place marker");

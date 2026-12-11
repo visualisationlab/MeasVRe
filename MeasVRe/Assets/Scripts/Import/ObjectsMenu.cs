@@ -56,12 +56,14 @@ namespace MeasVRe.Import
         void OnEnable()
         {
             importer.ModelImported += OnModelImported;
+            ClippingPlane.Changed += OnModelImported;
             Refresh();
         }
 
         void OnDisable()
         {
             importer.ModelImported -= OnModelImported;
+            ClippingPlane.Changed -= OnModelImported;
         }
 
         void OnModelImported()
@@ -103,6 +105,17 @@ namespace MeasVRe.Import
             {
                 foreach (Transform footer in footerRows)
                     footer.SetAsLastSibling();
+            }
+
+            // The clipping plane that cuts away a side of the objects.
+            if (ClippingPlane.exists)
+            {
+                AddRow(objectList, "Flip plane", ClippingPlane.Flip);
+                AddRow(objectList, "Remove plane", ClippingPlane.Remove);
+            }
+            else
+            {
+                AddRow(objectList, "Add clip plane", ClippingPlane.Add);
             }
         }
 
