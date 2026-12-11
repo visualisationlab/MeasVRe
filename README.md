@@ -40,11 +40,11 @@ switched off with "Show hints" in the Settings menu).
 
 Pointer hand (right by default):
 
-    * Stick: forward/back moves you in the direction you are looking; left/right turns you continuously (the further you push, the faster).
+    * Stick: forward/back moves you in the direction in which the controller points (at the same height); left/right turns you continuously (the further you push, the faster).
     * Trigger: press a menu button; select a marker or a measurement label; place a marker on a
       surface or on a scalable object (in empty space only when snapping is set to Free).
     * Grip: grab the first marker, label or object that the ray hits to move it (only that one, not
-      everything along the ray). A grabbed marker keeps its orientation. Hold the grip of the
+      everything along the ray). A grabbed marker follows the orientation of the controller, like an object held in your hand: it keeps the orientation it had relative to the controller when you grabbed it. Hold the grip of the
       palette hand as well and change the distance between the hands to scale the object. A "Scale: n%" text shows the size relative to the size when the object was placed; "Reset size" returns to that size.
     * A (X when left-handed): switch the snap mode (Surface, Vertex, Edge, Free).
     * B (Y when left-handed): hold for half a second to delete the marker, measurement or object
@@ -85,7 +85,7 @@ Messages are shown on a bar just above the front menu (and in the hints).
       markers and the measurements that use them), and where new markers snap to (Surface, Vertex, Edge or Free).
       A message tells how many markers are selected afterwards.
     * Import and Objects: see below.
-    * Save: "Download" saves the measurements locally as CSV or JSON. The "Logging Server >" button
+    * Save: "Save" saves the measurements locally as CSV or JSON. The "Logging Server >" button
       switches to the logging server settings (host, port, key, upload); "< Save" switches back.
     * Settings: Left-handed, Show hints, and whether the controllers and menus are in snapshots (by default they are left out). The checkboxes are as large as the Snap To checkboxes in the Markers menu.
     * Snapshots: always on the ring. Snapshots are not connected to measurements. Add takes a picture of what
@@ -111,7 +111,8 @@ The Import and Objects menus on the palette are two lists:
       "Rescan" updates the list after you have added files. Long file names are shortened on the
       button; the whole name is shown in a popup while the pointer is on it.
     * In Scene: the objects that can be scaled. Press "Remove <name>" to remove an object together
-      with the markers placed on it and the measurements taken with these markers.
+      with the markers placed on it and the measurements taken with these markers. "Add clip plane"
+      adds a clipping plane (see below); with a plane in the scene the buttons "Flip plane" and "Remove plane" appear.
 
 Wavefront OBJ files are read from the `Models` folder in the application's persistent data path.
 On a Quest this is `Android/data/<package name>/files/Models` (visible when the headset is
@@ -149,9 +150,17 @@ scale of the object. Markers that are not placed on a scalable object do not cha
 Note that scaling is uniform, so scaling an object that already has a non-uniform scale keeps its
 proportions, and measurements assume the markers of one measurement are placed on the same object.
 
+## Clipping plane
+"Add clip plane" in the Objects menu adds a see-through blue square with a yellow handle, in the middle of the
+imported objects and facing you. Everything of the imported objects on the side of the plane that the square faces
+(the side you are on) is cut away, so you can look inside a model; the inside is drawn in orange. Point the ray at
+the handle and hold the grip to move and rotate the plane like a marker. Hold B on the handle to remove it, or use
+"Flip plane" to cut away the other side. There is one plane at a time. Markers cannot be placed on parts that are
+cut away, but markers and measurements that were already there stay visible. Only imported models are clipped.
+
 ## Exported data
-"Download" saves the measurements as CSV or JSON. The snapshots are saved next to it as PNG files
-with the name of the data file plus `-snapshot-N.png`. Snapshots are not uploaded to the logging server, because
+"Save" saves the measurements as CSV or JSON. The snapshots are saved next to it as PNG files
+with the name of the data file (`<year><month><day>-<time>`, for example `20261211-092925`) plus `-snapshot-N.png`. Snapshots are not uploaded to the logging server, because
 that only accepts snapshots of a measurement. The data consists of tables:
 
 * A table with all markers in the scene as 3D coordinates. The index of a marker is its row number,
@@ -162,10 +171,10 @@ that only accepts snapshots of a measurement. The data consists of tables:
 
 Formats:
 
-* CSV: one file per table, named `<date-time>-markers.csv` and `<date-time>-<Type>.csv`. The markers table has
+* CSV: one file per table, named `<date>-<time>-markers.csv` and `<date>-<time>-<Type>.csv`. The markers table has
   the columns `index,x,y,z,unit`. The type tables have `value,unit,marker1,marker2,...`, with as many marker
   columns as the measurement with the most markers (a trace can have any number); shorter rows leave them empty.
-* JSON: one file `<date-time>.json` with `"markers"` (`unit` and `coordinates`, where the position in the list is the
+* JSON: one file `<date>-<time>.json` with `"markers"` (`unit` and `coordinates`, where the position in the list is the
   index) and one list per type, for example `"Distance":[{"value":1.2,"unit":"m","markers":[0,1]}]`.
 
 Lengths are in the calibrated unit (metres by default), angles in degrees, areas and volumes in the unit
