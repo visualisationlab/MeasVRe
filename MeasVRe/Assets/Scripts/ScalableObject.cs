@@ -121,17 +121,34 @@ namespace MeasVRe
         /// <param name="scale"> The new scale, which is clamped to the allowed range. </param>
         public void SetScale(float scale)
         {
+            if (ApplyScale(scale))
+                ScaleChanged?.Invoke(this);
+        }
+
+        /// <summary>
+        /// Set the size of an object that was just placed in the scene. This size is what is shown as 100%.
+        /// </summary>
+        /// <param name="scale"> The new scale, which is clamped to the allowed range. </param>
+        public void SetInitialScale(float scale)
+        {
+            ApplyScale(scale);
+            SetReferenceScale();
+            ScaleChanged?.Invoke(this);
+        }
+
+        // Scale the object around its pivot. Returns false if the scale did not change.
+        bool ApplyScale(float scale)
+        {
             scale = Mathf.Clamp(scale, minScale, maxScale);
             float ratio = scale / Scale;
 
             if (Mathf.Approximately(ratio, 1f))
-                return;
+                return false;
 
             Vector3 pivot = GetPivot();
             transform.localScale *= ratio;
             transform.position = pivot + (transform.position - pivot) * ratio;
-
-            ScaleChanged?.Invoke(this);
+            return true;
         }
 
         /// <summary> Multiply the current scale by a factor. </summary>

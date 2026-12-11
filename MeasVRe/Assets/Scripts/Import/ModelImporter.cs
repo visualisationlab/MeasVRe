@@ -254,8 +254,7 @@ namespace MeasVRe.Import
                 fit = preferredSize.x / size;
 
             scalable.SetLimits(Mathf.Min(0.05f, fit / 20f), Mathf.Max(20f, fit * 20f));
-            scalable.SetScale(fit);
-            scalable.SetReferenceScale();
+            scalable.SetInitialScale(fit);
             return model;
         }
 
