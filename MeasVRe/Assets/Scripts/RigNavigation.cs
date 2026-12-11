@@ -6,7 +6,7 @@ namespace MeasVRe
     /// <summary>
     /// Lets the user move around. Add this component to the XR rig.
     /// The thumbstick of the pointer hand (the right hand by default) moves the user forward and backward in
-    /// the direction they are looking, and turns the user continuously when pushed left or right. The
+    /// the direction in which the controller points, and turns the user continuously when pushed left or right. The
     /// thumbstick of the other hand also turns.
     /// While the palette with the menus is up, that thumbstick flips through the menus instead. The
     /// hands are swapped for left-handed users, see <see cref="HandRoles"/>. In the Unity Editor the
@@ -88,26 +88,61 @@ namespace MeasVRe
             Turn();
         }
 
-        // Continuous movement relative to where the user is looking, at a constant height.
+        // Continuous movement at a constant height. The stick moves the user in the direction in which the pointer
+        // controller points; the keyboard (for testing in the editor) moves relative to where the user is looking.
         void Move()
         {
             HandRoles roles = HandRoles.instance;
             // Only forward and backward on the pointer stick; left and right turn (see Turn).
             Vector2 stick = roles != null ? roles.ReadStick(roles.pointerHand) : Vector2.zero;
-            Vector2 input = new Vector2(0f, stick.y) + moveKeys.ReadValue<Vector2>();
-            if (input.magnitude < moveDeadZone)
+            stick = new Vector2(0f, stick.y);
+            Vector2 keys = moveKeys.ReadValue<Vector2>();
+            if (Vector2.ClampMagnitude(stick + keys, 1f).magnitude < moveDeadZone)
                 return;
 
-            input = Vector2.ClampMagnitude(input, 1f);
+            Vector3 motion = Vector3.zero;
 
-            Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
-            if (forward.sqrMagnitude < 1e-4f)
+            if (stick.magnitude >= moveDeadZone)
+            {
+                Vector3 pointing = GetPointingDirection(roles);
+                motion += FlatBasis(pointing, out _) * stick.y;
+            }
+
+            if (keys.sqrMagnitude > 0f)
+            {
+                Vector3 forward = FlatBasis(head.forward, out Vector3 keyRight);
+                motion += forward * keys.y + keyRight * keys.x;
+            }
+
+            motion = Vector3.ClampMagnitude(motion, 1f);
+            transform.position += motion * (moveSpeed * Time.deltaTime);
+        }
+
+        // The direction in which the pointer controller points: along the ray of the controller. Without
+        // a controller the user's gaze is used.
+        Vector3 GetPointingDirection(HandRoles roles)
+        {
+            Transform pointer = roles != null && roles.pointerRay != null && roles.pointerRay.rayOriginTransform != null
+                                ? roles.pointerRay.rayOriginTransform
+                                : roles != null ? roles.pointerController : null;
+
+            return pointer != null ? pointer.forward : head.forward;
+        }
+
+        // The horizontal direction of a direction, and the horizontal direction to the right of it. When the direction
+        // is (almost) straight up or down, the way the head looks is used instead, so the user keeps moving.
+        Vector3 FlatBasis(Vector3 direction, out Vector3 right)
+        {
+            Vector3 forward = Vector3.ProjectOnPlane(direction, Vector3.up);
+            if (forward.sqrMagnitude < 1e-3f)
+                forward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+
+            if (forward.sqrMagnitude < 1e-3f)
                 forward = Vector3.ProjectOnPlane(head.up, Vector3.up);
 
             forward.Normalize();
-            Vector3 right = Vector3.Cross(Vector3.up, forward);
-
-            transform.position += (forward * input.y + right * input.x) * (moveSpeed * Time.deltaTime);
+            right = Vector3.Cross(Vector3.up, forward);
+            return forward;
         }
 
         // Turn continuously while the thumbstick is pushed to the side.
